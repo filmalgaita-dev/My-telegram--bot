@@ -1,17 +1,21 @@
 
+import os
+import json
 import requests
+from flask import Flask, request
 
-TOKEN = "8654234502:AAFPGRYT9bOyA1tDG7rOYGf-heYSAbj6nBk"
-CONTACT_LINK = "https://t.me/sultanmoviesstore"
-
+TOKEN = os.environ.get("8654234502:AAFPGRYT9bOyA1tDG7rOYGf-heYSAbj6nBk")
 URL = f"https://api.telegram.org/bot{TOKEN}/"
+
+app = Flask(__name__)
 
 def send_welcome(chat_id):
     text = (
         "🎬 Barka da zuwa Sultan Movies Store!\n\n"
-        "Muna tura fina finan indian hausa fassarar kowanne kamfani  HD Quality.\n"
-        "domin Samun kowanne film da kake bukata, "
-        "zaka iya yi mana magana da wanan link dake kasa .\n\n"
+        "Muna tura fina finan Indian Hausa fassarar "
+        "kowanne kamfani HD Quality.\n"
+        "Domin samun kowanne film da kake bukata, "
+        "zaka iya yi mana magana da link dake kasa.\n\n"
         "Ka fada mana film din da kake bukata mu tura ma. "
         "Mun gode da zaɓar mu!"
     )
@@ -19,7 +23,7 @@ def send_welcome(chat_id):
     keyboard = {
         "inline_keyboard": [[
             {
-                "text": "📩 DANNA WANNAN LINK ",
+                "text": "📩 DANNA WANNAN LINK",
                 "url": "https://t.me/sultanmoviesstore"
             }
         ]]
@@ -28,23 +32,24 @@ def send_welcome(chat_id):
     requests.post(URL + "sendMessage", data={
         "chat_id": chat_id,
         "text": text,
-        "reply_markup": __import__("json").dumps(keyboard)
-    })
+        "reply_markup": json.dumps(keyboard)
+    }, timeout=30)
 
-offset = None
+@app.route("/", methods=["GET"])
+def home():
+    return "Sultan Movies Store Bot yana aiki!"
 
-print("Sultan Movies Store yana aiki!")
+@app.route("/webhook", methods=["POST"])
+def webhook():
+    update = request.get_json()
 
-while True:
-    updates = requests.get(
-        URL + "getUpdates",
-        params={"offset": offset, "timeout": 30}
-    ).json()
+    message = update.get("message", {})
 
-    for update in updates.get("result", []):
-        offset = update["update_id"] + 1
+    if message.get("text") == "/start":
+        send_welcome(message["chat"]["id"])
 
-        message = update.get("message")
+    return "OK", 200
 
-        if message and message.get("text") == "/start":
-            send_welcome(message["chat"]["id"])
+if __name__ == "__main__":
+    app.run(host="0.0.0.0",
+            port=int(os.environ.get("PORT", 10000)))
