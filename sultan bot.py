@@ -1,55 +1,87 @@
 
-import os
-import json
 import requests
-from flask import Flask, request
+import json
+import time
 
-TOKEN = os.environ.get("8654234502:AAFPGRYT9bOyA1tDG7rOYGf-heYSAbj6nBk")
+TOKEN = "8654234502:AAG8T8eU1FcSh5zZS3Dxw00i6O3bhIW9GtY"
+
+CONTACT_LINK = "https://t.me/sultanmoviesstore"
 URL = f"https://api.telegram.org/bot{TOKEN}/"
 
-app = Flask(__name__)
 
-def send_welcome(chat_id):
-    text = (
-        "🎬 Barka da zuwa Sultan Movies Store!\n\n"
-        "Muna tura fina finan Indian Hausa fassarar "
-        "kowanne kamfani HD Quality.\n"
-        "Domin samun kowanne film da kake bukata, "
-        "zaka iya yi mana magana da link dake kasa.\n\n"
-        "Ka fada mana film din da kake bukata mu tura ma. "
-        "Mun gode da zaɓar mu!"
+def reply(chat_id, message):
+    requests.post(
+        URL + "sendMessage",
+        data={
+            "chat_id": chat_id,
+            "text": message
+        }
     )
 
-    keyboard = {
-        "inline_keyboard": [[
-            {
-                "text": "📩 DANNA WANNAN LINK",
-                "url": "https://t.me/sultanmoviesstore"
-            }
-        ]]
-    }
 
-    requests.post(URL + "sendMessage", data={
-        "chat_id": chat_id,
-        "text": text,
-        "reply_markup": json.dumps(keyboard)
-    }, timeout=30)
+def welcome(chat_id):
+    reply(
+        chat_id,
+        "🎬 Barka da zuwa SULTAN MOVIES STORE!\n\n"
+        "Muna tura fina-finan Indian Hausa Fassara "
+        "HD Quality.\n\n"
+        "Farashin film N200 ne kawai.\n\n"
+        "Me kake bukata a yau?\n\n"
+        "1. Neman Film\n"
+        "2. Sanin Farashi\n"
+        "3. Tuntuɓar Ma'aikata\n\n"
+        "Ka rubuta abin da kake bukata."
+    )
 
-@app.route("/", methods=["GET"])
-def home():
-    return "Sultan Movies Store Bot yana aiki!"
 
-@app.route("/webhook", methods=["POST"])
-def webhook():
-    update = request.get_json()
+def answer(chat_id, message):
+    msg = message.lower().strip()
 
-    message = update.get("message", {})
+    if msg == "/start":
+        welcome(chat_id)
 
-    if message.get("text") == "/start":
-        send_welcome(message["chat"]["id"])
+    elif any(x in msg for x in ["sannu", "hello", "salamu", "assalamu"]):
+        reply(chat_id, "Wa alaikumus salam! 😊 Barka da zuwa Sultan Movies Store. Me za mu taimaka maka?")
 
-    return "OK", 200
+    elif any(x in msg for x in ["farashi", "nawa", "price", "kudi"]):
+        reply(chat_id, "Farashin film N200 ne kawai. 🎬")
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0",
-            port=int(os.environ.get("PORT", 10000)))
+    elif any(x in msg for x in ["ina neman", "ina son", "neman film", "search film"]):
+        reply(chat_id, "Madalla! Ka rubuta sunan film ɗin da kake nema.")
+
+    elif any(x in msg for x in ["biya", "payment", "na biya"]):
+        reply(chat_id, "Mun gode! Ka tuntubi ma'aikacinmu domin tabbatar da biyan kuɗinka.")
+
+    elif any(x in msg for x in ["ma'aikaci", "admin", "contact", "magana"]):
+        reply(chat_id, "Domin magana da ma'aikacinmu, danna nan:\n" + CONTACT_LINK)
+
+    elif any(x in msg for x in ["nagode", "na gode", "thanks"]):
+        reply(chat_id, "Mun gode da zaɓar Sultan Movies Store! ❤️")
+
+    else:
+        reply(chat_id, "Mun karɓi saƙonka. 😊 Don Allah ka bayyana abin da kake nema ko ka tuntubi ma'aikacinmu:\n" + CONTACT_LINK)
+
+
+offset = None
+
+print("SULTAN MOVIES STORE BOT YANA AIKI!")
+
+while True:
+    try:
+        data = requests.get(
+            URL + "getUpdates",
+            params={"offset": offset, "timeout": 30},
+            timeout=40
+        ).json()
+
+        for update in data.get("result", []):
+            offset = update["update_id"] + 1
+
+            message = update.get("message")
+
+            if message and message.get("text"):
+                answer(message["chat"]["id"], message["text"])
+
+    except Exception as e:
+        print("Kuskure:", e)
+        time.sleep(5)
